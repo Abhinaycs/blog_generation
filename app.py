@@ -1,12 +1,31 @@
-import streamlit as st
+import os
+from pathlib import Path
+
 import requests
+import streamlit as st
 
-# Access Groq API key directly from Streamlit Secrets Management
-GROQ_API_KEY = st.secrets["groq"]["GROQ_API_KEY"]
+st.set_page_config(page_title="AI Blog Generator", layout="centered")  # must be the first Streamlit call
 
-# Groq API details
+
+def get_api_key():
+    """Groq key from the GROQ_API_KEY environment variable or .streamlit/secrets.toml ([groq] GROQ_API_KEY)."""
+    if os.environ.get("GROQ_API_KEY"):
+        return os.environ["GROQ_API_KEY"]
+    secrets_files = [Path.home() / ".streamlit" / "secrets.toml", Path.cwd() / ".streamlit" / "secrets.toml"]
+    if any(p.exists() for p in secrets_files):
+        try:
+            return st.secrets["groq"]["GROQ_API_KEY"]
+        except KeyError:
+            pass
+    return ""
+
+
+GROQ_API_KEY = get_api_key()
+
+# Groq API details (OpenAI-compatible chat completions endpoint)
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-MODEL_NAME = "llama3-8b-8192"  # or "mixtral-8x7b-32768"
+# llama3-8b-8192 was retired by Groq; override with GROQ_MODEL if this one is retired too
+MODEL_NAME = os.environ.get("GROQ_MODEL", "llama-3.1-8b-instant")
 
 def get_groq_response(prompt, audience, temperature):
     headers = {
@@ -25,14 +44,13 @@ def get_groq_response(prompt, audience, temperature):
         "temperature": temperature
     }
 
-    response = requests.post(GROQ_API_URL, headers=headers, json=payload)
+    response = requests.post(GROQ_API_URL, headers=headers, json=payload, timeout=60)
     if response.status_code == 200:
         return response.json()["choices"][0]["message"]["content"]
     else:
         raise Exception(f"Error {response.status_code}: {response.text}")
 
 # Streamlit UI
-st.set_page_config(page_title="AI Blog Generator", layout="centered")
 st.title("📝 AI-Powered Blog Generator")
 
 st.markdown("Generate intelligent, audience-tailored blogs instantly using Groq's LLMs.")
@@ -44,7 +62,9 @@ temperature = st.slider("🎨 Creativity (Temperature)", 0.0, 1.0, 0.7)
 
 # Output area
 if st.button("🚀 Generate Blog"):
-    if not prompt:
+    if not GROQ_API_KEY:
+        st.error("No Groq API key found. Add it to .streamlit/secrets.toml or set GROQ_API_KEY (see README).")
+    elif not prompt:
         st.warning("Please enter a topic.")
     else:
         try:

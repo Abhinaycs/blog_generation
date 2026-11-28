@@ -1,83 +1,95 @@
-
 # AI-Powered Blog Generator
 
-## Overview
+A Streamlit app that writes a complete blog post on any topic, tuned to the reader (**general public, students or researchers**), using Llama 3.1 through the **Groq API**. You can edit the draft in the app and download it as a text file.
 
-The **AI-Powered Blog Generator** is a web application that leverages Groq’s advanced language models to create intelligent, audience-tailored blog posts on a wide range of topics. Whether you're a student, researcher, or someone interested in any topic, this tool generates unique and high-quality blog content instantly, using state-of-the-art language models.
+![App](docs/images/app.jpg)
 
-### Features:
-- **Audience Selection:** Choose the target audience for the blog: **Common People**, **Students**, or **Researchers**.
-- **Creative Control:** Adjust the temperature setting to control the creativity and tone of the generated blog.
-- **Downloadable Output:** Generate and download the blog as a `.txt` file for easy sharing or further editing.
+---
 
-## Technologies Used
-- **Groq API:** For powerful language model-based text generation.
-- **Streamlit:** For creating the interactive web interface.
-- **Python:** Backend for handling API requests and user inputs.
+## Features
 
-## Getting Started
+- **Any topic:** type a subject such as "How solar panels work".
+- **Audience-aware tone:** the system prompt adapts the writing for common people, students or researchers.
+- **Creativity control:** a temperature slider from factual (0.0) to imaginative (1.0).
+- **Edit, then download:** the generated post opens in an editable text box with a one-click `.txt` download.
+- **Fast:** Groq runs Llama 3.1 8B on LPU hardware, so most posts arrive in a few seconds.
+- **Safe key handling:** the API key comes from Streamlit secrets or an environment variable and never sits in the code.
 
-### Prerequisites
-1. Python 3.x
-2. Dependencies:
-   - `streamlit`
-   - `requests`
-   - `python-dotenv`
+---
 
-You can install these dependencies by running:
+## How it works
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant S as Streamlit app
+    participant G as Groq API<br/>(llama-3.1-8b-instant)
+    U->>S: topic + audience + temperature
+    S->>S: check API key and topic
+    S->>S: system prompt:<br/>"Write a blog suitable for {audience}..."
+    S->>G: POST /openai/v1/chat/completions
+    G-->>S: generated blog text
+    S-->>U: editable draft + Download button
+```
+
+```mermaid
+flowchart LR
+    A[Generate clicked] --> B{API key set?}
+    B -- no --> E1[Show setup message]
+    B -- yes --> C{Topic entered?}
+    C -- no --> E2[Ask for a topic]
+    C -- yes --> D[Call Groq<br/>60 s timeout]
+    D -->|200 OK| F[Show draft + download]
+    D -->|error| E3[Show API error]
+```
+
+---
+
+## Getting started
+
+1. Get a free API key at [console.groq.com](https://console.groq.com/keys).
+2. Install and run:
+
 ```bash
+git clone https://github.com/Abhinaycs/blog_generation.git
+cd blog_generation
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 ```
 
-### Set Up Environment Variables
-For secure access to the Groq API, create a `.env` file in the root directory and add your API key:
-```env
-GROQ_API_KEY="your-groq-api-key-here"
+3. Provide the key, either as an environment variable:
+
+```bash
+$env:GROQ_API_KEY="gsk_..."        # PowerShell   (bash: export GROQ_API_KEY=gsk_...)
 ```
 
-Make sure to replace `"your-groq-api-key-here"` with your actual Groq API key.
+or in `.streamlit/secrets.toml` (git-ignored):
 
-### Run the Application Locally
-To run the app locally, use the following command:
+```toml
+[groq]
+GROQ_API_KEY = "gsk_..."
+```
+
+4. Start the app:
+
 ```bash
 streamlit run app.py
 ```
 
-Your app will be live on `http://localhost:8501`.
+**Deploying to Streamlit Community Cloud:** paste the `[groq]` block into *App settings → Secrets*.
 
-## Deployed App
+| Setting | Default | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` | (none) | Groq API key |
+| `GROQ_MODEL` | `llama-3.1-8b-instant` | Any Groq chat model, e.g. `llama-3.3-70b-versatile` for longer, richer posts |
 
-The app is deployed and ready to use on Streamlit Cloud. Access it through the following link:
+---
 
-[AI-Powered Blog Generator](https://bloggeneration-qqf2ebsbfgip5asrf4aqkm.streamlit.app/)
+## Project history
 
-## How to Use
+The first version (late 2024, repo `BlogGen-AI-Powered-Blog-Generator`) ran **LLaMA 2 locally through Hugging Face**, which needed a large download and a GPU to be usable. This version moved to the Groq API for fast responses on any machine. In 2025 Groq retired `llama3-8b-8192`, so the default model is now `llama-3.1-8b-instant` and can be changed without code edits.
 
-1. **Enter a Blog Topic**: Type your desired blog topic in the input box.
-2. **Choose Audience**: Select the target audience for the blog (Common People, Students, or Researchers).
-3. **Adjust Temperature**: Use the slider to adjust the creativity of the generated blog.
-4. **Generate Blog**: Click on the "Generate Blog" button to create the blog post.
-5. **Download Blog**: Once generated, you can edit the content and download it as a `.txt` file.
+## Tech stack
 
-## Screenshots
-
-![AI-Powered Blog Generator](screenshot.png)
-
-## Contributing
-
-Feel free to fork the repository and make improvements! To contribute:
-
-1. Fork the repository
-2. Create a new branch
-3. Make your changes and commit them
-4. Open a pull request for review
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgements
-
-- **Groq API**: For providing powerful language models.
-- **Streamlit**: For making it easy to build and share apps.
-- **OpenAI**: For inspiration in building intelligent language models.
+Python · Streamlit · Groq API (Llama 3.1) · requests
